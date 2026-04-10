@@ -1,0 +1,6 @@
+powershell (run as admin):
+
+Generate .sln (normally via .uproject right-click)
+
+& "C:\EpicGames\UE_5.7\Engine\Binaries\DotNET\UnrealBuildTool\UnrealBuildTool.exe" -projectfiles -project="D:\GitHub\zed-UE5\ZEDSamples.uproject" -game -engine -progress
+
