@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//c/EpicGames/UE_5.7/Engine/Build/BatchFiles/**)",
+      "Read(//c/EpicGames/UE_5.7/Engine/Binaries/DotNET/UnrealBuildTool/**)",
+      "Bash(\"C:/EpicGames/UE_5.7/Engine/Build/BatchFiles/Build.bat\" ZEDSamplesEditor Win64 Development -Project=\"D:/GitHub/zed-UE5/ZEDSamples.uproject\" -WaitMutex -FromMsBuild)"
+    ]
+  }
+}

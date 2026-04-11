@@ -21,7 +21,8 @@ namespace UnrealBuildTool.Rules
                 new string[]
                 {
                     "Stereolabs",
-                     "ZED"
+                     "ZED",
+                     "EditorSubsystem"
                 }
                 );
 
@@ -38,7 +39,9 @@ namespace UnrealBuildTool.Rules
                     "InputCore",
                     "AnimGraph",
                     "BlueprintGraph",
-		             "AnimGraphRuntime"
+		             "AnimGraphRuntime",
+                    "WorkspaceMenuStructure",
+                    "RenderCore"
                 }
 				);
 		}
