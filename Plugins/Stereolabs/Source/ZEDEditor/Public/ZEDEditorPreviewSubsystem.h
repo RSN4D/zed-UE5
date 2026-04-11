@@ -53,6 +53,7 @@ public:
 	bool bBodyTrackingActive = false;
 	bool bShowHeadBBox = true;
 	bool bShowHeadTransform = true;
+	bool bShowTrackingId = true;
 
 	FSlBodies LatestBodies;
 	FString BodyTrackingStatusText;
@@ -77,8 +78,10 @@ private:
 	void DrawHeadBBox2D(uint8* Pixels, int32 W, int32 H, const FSlBodyData& Body);
 	void DrawHeadBBox3D(uint8* Pixels, int32 W, int32 H, const FSlBodyData& Body);
 	void DrawHeadAxes(uint8* Pixels, int32 W, int32 H, const FSlBodyData& Body);
+	void DrawTrackingId(uint8* Pixels, int32 W, int32 H, const FSlBodyData& Body);
 	FVector2D ProjectToImage(const FVector& Point3D) const;
 	static void DrawLine(uint8* Pixels, int32 W, int32 H, FVector2D A, FVector2D B, FColor Color, int32 Thickness = 2);
+	static void DrawDigit(uint8* Pixels, int32 W, int32 H, int32 X, int32 Y, int32 Digit, FColor Color, int32 Scale = 2);
 
 	bool bIsPreviewActive = false;
 	bool bTrackingEnabled = false;

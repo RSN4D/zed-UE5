@@ -186,6 +186,25 @@ static TSharedRef<SDockTab> SpawnZEDPreviewTab(const FSpawnTabArgs& Args)
 						SNew(STextBlock).Text(LOCTEXT("ShowTransform", "Head Transform"))
 					]
 				]
+				// Tracking ID checkbox
+				+ SHorizontalBox::Slot()
+				.AutoWidth()
+				.VAlign(VAlign_Center)
+				.Padding(8, 0, 0, 0)
+				[
+					SNew(SCheckBox)
+					.IsChecked_Lambda([Subsystem]()
+					{
+						return (Subsystem && Subsystem->bShowTrackingId) ? ECheckBoxState::Checked : ECheckBoxState::Unchecked;
+					})
+					.OnCheckStateChanged_Lambda([Subsystem](ECheckBoxState State)
+					{
+						if (Subsystem) Subsystem->bShowTrackingId = (State == ECheckBoxState::Checked);
+					})
+					[
+						SNew(STextBlock).Text(LOCTEXT("ShowTrackingId", "Tracking ID"))
+					]
+				]
 			]
 
 			// ── Row 2: Body tracking status / head transform readout ──
@@ -213,7 +232,8 @@ static TSharedRef<SDockTab> SpawnZEDPreviewTab(const FSpawnTabArgs& Args)
 					FRotator Rot = Body.GlobalRootOrientation.Rotator();
 					return FText::Format(
 						LOCTEXT("HeadTransformFmt",
-							"Head Pos: ({0}, {1}, {2}) cm  |  Rot: (P:{3}, Y:{4}, R:{5})"),
+							"ID:{0}  |  Head Pos: ({1}, {2}, {3}) cm  |  Rot: (P:{4}, Y:{5}, R:{6})"),
+						FText::AsNumber(Body.Id),
 						FText::AsNumber(FMath::RoundToInt(Pos.X)),
 						FText::AsNumber(FMath::RoundToInt(Pos.Y)),
 						FText::AsNumber(FMath::RoundToInt(Pos.Z)),

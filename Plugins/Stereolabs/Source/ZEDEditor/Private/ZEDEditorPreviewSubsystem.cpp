@@ -393,6 +393,10 @@ void UZEDEditorPreviewSubsystem::RetrieveAndDrawBodies(uint8* PixelData, int32 W
 		{
 			DrawHeadAxes(PixelData, Width, Height, Body);
 		}
+		if (bShowTrackingId)
+		{
+			DrawTrackingId(PixelData, Width, Height, Body);
+		}
 	}
 }
 
@@ -510,6 +514,89 @@ void UZEDEditorPreviewSubsystem::DrawHeadAxes(uint8* Pixels, int32 W, int32 H, c
 	if (XPt.X >= 0) DrawLine(Pixels, W, H, Center, XPt, FColor(255, 0, 0, 255), 2);
 	if (YPt.X >= 0) DrawLine(Pixels, W, H, Center, YPt, FColor(0, 255, 0, 255), 2);
 	if (ZPt.X >= 0) DrawLine(Pixels, W, H, Center, ZPt, FColor(0, 100, 255, 255), 2);
+}
+
+// 5x7 bitmap font for digits 0-9
+static const uint8 GDigitFont[10][7] = {
+	{0x0E,0x11,0x13,0x15,0x19,0x11,0x0E}, // 0
+	{0x04,0x0C,0x04,0x04,0x04,0x04,0x0E}, // 1
+	{0x0E,0x11,0x01,0x06,0x08,0x10,0x1F}, // 2
+	{0x0E,0x11,0x01,0x06,0x01,0x11,0x0E}, // 3
+	{0x02,0x06,0x0A,0x12,0x1F,0x02,0x02}, // 4
+	{0x1F,0x10,0x1E,0x01,0x01,0x11,0x0E}, // 5
+	{0x06,0x08,0x10,0x1E,0x11,0x11,0x0E}, // 6
+	{0x1F,0x01,0x02,0x04,0x08,0x08,0x08}, // 7
+	{0x0E,0x11,0x11,0x0E,0x11,0x11,0x0E}, // 8
+	{0x0E,0x11,0x11,0x0F,0x01,0x02,0x0C}, // 9
+};
+
+void UZEDEditorPreviewSubsystem::DrawDigit(uint8* Pixels, int32 W, int32 H,
+	int32 X, int32 Y, int32 Digit, FColor Color, int32 Scale)
+{
+	if (Digit < 0 || Digit > 9) return;
+
+	for (int32 row = 0; row < 7; ++row)
+	{
+		uint8 RowBits = GDigitFont[Digit][row];
+		for (int32 col = 0; col < 5; ++col)
+		{
+			if (RowBits & (1 << (4 - col)))
+			{
+				for (int32 sy = 0; sy < Scale; ++sy)
+				{
+					for (int32 sx = 0; sx < Scale; ++sx)
+					{
+						int32 px = X + col * Scale + sx;
+						int32 py = Y + row * Scale + sy;
+						if (px >= 0 && px < W && py >= 0 && py < H)
+						{
+							int32 Offset = (py * W + px) * 4;
+							Pixels[Offset + 0] = Color.B;
+							Pixels[Offset + 1] = Color.G;
+							Pixels[Offset + 2] = Color.R;
+							Pixels[Offset + 3] = Color.A;
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+void UZEDEditorPreviewSubsystem::DrawTrackingId(uint8* Pixels, int32 W, int32 H, const FSlBodyData& Body)
+{
+	// Position the ID label above the head bbox or at the projected head position
+	FVector2D Pos;
+	if (Body.HeadBoundingBox2D.Num() >= 4)
+	{
+		// Top-left of 2D head bbox, offset upward
+		Pos = Body.HeadBoundingBox2D[0];
+		Pos.Y -= 20;
+	}
+	else
+	{
+		Pos = ProjectToImage(Body.HeadPosition);
+		if (Pos.X < 0) return;
+		Pos.Y -= 20;
+	}
+
+	FColor Yellow(255, 255, 0, 255);
+	int32 Scale = 2;
+	int32 CharWidth = 5 * Scale + Scale; // 5 pixel cols * scale + spacing
+
+	// Convert ID to digits and draw each
+	int32 Id = Body.Id;
+	if (Id < 0) Id = 0;
+
+	FString IdStr = FString::FromInt(Id);
+	int32 DrawX = FMath::RoundToInt32(Pos.X);
+	int32 DrawY = FMath::RoundToInt32(Pos.Y);
+
+	for (int32 i = 0; i < IdStr.Len(); ++i)
+	{
+		int32 Digit = IdStr[i] - '0';
+		DrawDigit(Pixels, W, H, DrawX + i * CharWidth, DrawY, Digit, Yellow, Scale);
+	}
 }
 
 // ─── Texture Management ──────────────────────────────────────────────
