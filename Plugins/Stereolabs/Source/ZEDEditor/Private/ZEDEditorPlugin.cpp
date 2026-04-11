@@ -12,7 +12,9 @@
 #include "Widgets/Docking/SDockTab.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Input/SButton.h"
+#include "Widgets/Input/SCheckBox.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SSeparator.h"
 #include "Widgets/Text/STextBlock.h"
 #include "Styling/SlateTypes.h"
 #include "Engine/Texture2D.h"
@@ -53,11 +55,14 @@ static TSharedRef<SDockTab> SpawnZEDPreviewTab(const FSpawnTabArgs& Args)
 		.Label(LOCTEXT("ZEDPreviewTabTitle", "ZED Preview"))
 		[
 			SNew(SVerticalBox)
+
+			// ── Row 1: Camera controls ──
 			+ SVerticalBox::Slot()
 			.AutoHeight()
 			.Padding(4)
 			[
 				SNew(SHorizontalBox)
+				// Start/Stop Preview
 				+ SHorizontalBox::Slot()
 				.AutoWidth()
 				.Padding(2)
@@ -65,20 +70,11 @@ static TSharedRef<SDockTab> SpawnZEDPreviewTab(const FSpawnTabArgs& Args)
 					SNew(SButton)
 					.OnClicked_Lambda([Subsystem]() -> FReply
 					{
-						if (!Subsystem)
-						{
-							return FReply::Handled();
-						}
-
+						if (!Subsystem) return FReply::Handled();
 						if (Subsystem->IsPreviewActive())
-						{
 							Subsystem->StopPreview();
-						}
 						else
-						{
 							Subsystem->StartPreview();
-						}
-
 						return FReply::Handled();
 					})
 					[
@@ -86,13 +82,12 @@ static TSharedRef<SDockTab> SpawnZEDPreviewTab(const FSpawnTabArgs& Args)
 						.Text_Lambda([Subsystem]() -> FText
 						{
 							if (Subsystem && Subsystem->IsPreviewActive())
-							{
 								return LOCTEXT("StopPreview", "Stop Preview");
-							}
 							return LOCTEXT("StartPreview", "Start Preview");
 						})
 					]
 				]
+				// Camera status
 				+ SHorizontalBox::Slot()
 				.AutoWidth()
 				.VAlign(VAlign_Center)
@@ -101,26 +96,135 @@ static TSharedRef<SDockTab> SpawnZEDPreviewTab(const FSpawnTabArgs& Args)
 					SNew(STextBlock)
 					.Text_Lambda([Subsystem]() -> FText
 					{
-						if (!Subsystem)
-						{
-							return LOCTEXT("NoSubsystem", "Subsystem not available");
-						}
+						if (!Subsystem) return LOCTEXT("NoSubsystem", "N/A");
 						if (Subsystem->IsPreviewActive())
 						{
 							if (Subsystem->PreviewTexture)
-							{
-								return FText::Format(
-									LOCTEXT("Streaming", "Streaming ({0}x{1})"),
+								return FText::Format(LOCTEXT("Streaming", "Streaming ({0}x{1})"),
 									FText::AsNumber(Subsystem->PreviewTexture->GetSizeX()),
-									FText::AsNumber(Subsystem->PreviewTexture->GetSizeY())
-								);
-							}
+									FText::AsNumber(Subsystem->PreviewTexture->GetSizeY()));
 							return LOCTEXT("Opening", "Opening camera...");
 						}
 						return LOCTEXT("Stopped", "Stopped");
 					})
 				]
+				// Separator
+				+ SHorizontalBox::Slot()
+				.AutoWidth()
+				.Padding(8, 0)
+				[
+					SNew(SSeparator)
+					.Orientation(Orient_Vertical)
+				]
+				// Body Tracking toggle
+				+ SHorizontalBox::Slot()
+				.AutoWidth()
+				.Padding(2)
+				[
+					SNew(SButton)
+					.IsEnabled_Lambda([Subsystem]()
+					{
+						return Subsystem && Subsystem->IsPreviewActive();
+					})
+					.OnClicked_Lambda([Subsystem]() -> FReply
+					{
+						if (!Subsystem) return FReply::Handled();
+						if (Subsystem->IsBodyTrackingActive() || Subsystem->bBodyTrackingRequested)
+							Subsystem->DisableBodyTracking();
+						else
+							Subsystem->EnableBodyTracking();
+						return FReply::Handled();
+					})
+					[
+						SNew(STextBlock)
+						.Text_Lambda([Subsystem]() -> FText
+						{
+							if (!Subsystem) return LOCTEXT("EnableBT", "Body Tracking");
+							if (Subsystem->IsBodyTrackingActive())
+								return LOCTEXT("DisableBT", "Disable Body Tracking");
+							if (Subsystem->bBodyTrackingRequested)
+								return LOCTEXT("EnablingBT", "Enabling...");
+							return LOCTEXT("EnableBT", "Enable Body Tracking");
+						})
+					]
+				]
+				// Head BBox checkbox
+				+ SHorizontalBox::Slot()
+				.AutoWidth()
+				.VAlign(VAlign_Center)
+				.Padding(8, 0, 0, 0)
+				[
+					SNew(SCheckBox)
+					.IsChecked_Lambda([Subsystem]()
+					{
+						return (Subsystem && Subsystem->bShowHeadBBox) ? ECheckBoxState::Checked : ECheckBoxState::Unchecked;
+					})
+					.OnCheckStateChanged_Lambda([Subsystem](ECheckBoxState State)
+					{
+						if (Subsystem) Subsystem->bShowHeadBBox = (State == ECheckBoxState::Checked);
+					})
+					[
+						SNew(STextBlock).Text(LOCTEXT("ShowBBox", "Head BBox"))
+					]
+				]
+				// Head Transform checkbox
+				+ SHorizontalBox::Slot()
+				.AutoWidth()
+				.VAlign(VAlign_Center)
+				.Padding(8, 0, 0, 0)
+				[
+					SNew(SCheckBox)
+					.IsChecked_Lambda([Subsystem]()
+					{
+						return (Subsystem && Subsystem->bShowHeadTransform) ? ECheckBoxState::Checked : ECheckBoxState::Unchecked;
+					})
+					.OnCheckStateChanged_Lambda([Subsystem](ECheckBoxState State)
+					{
+						if (Subsystem) Subsystem->bShowHeadTransform = (State == ECheckBoxState::Checked);
+					})
+					[
+						SNew(STextBlock).Text(LOCTEXT("ShowTransform", "Head Transform"))
+					]
+				]
 			]
+
+			// ── Row 2: Body tracking status / head transform readout ──
+			+ SVerticalBox::Slot()
+			.AutoHeight()
+			.Padding(4, 0)
+			[
+				SNew(STextBlock)
+				.Text_Lambda([Subsystem]() -> FText
+				{
+					if (!Subsystem) return FText::GetEmpty();
+
+					// Show status text during enable/error
+					if (!Subsystem->BodyTrackingStatusText.IsEmpty())
+						return FText::FromString(Subsystem->BodyTrackingStatusText);
+
+					if (!Subsystem->IsBodyTrackingActive())
+						return FText::GetEmpty();
+
+					if (Subsystem->LatestBodies.BodyList.Num() == 0)
+						return LOCTEXT("NoBodies", "No bodies detected");
+
+					const FSlBodyData& Body = Subsystem->LatestBodies.BodyList[0];
+					FVector Pos = Body.HeadPosition;
+					FRotator Rot = Body.GlobalRootOrientation.Rotator();
+					return FText::Format(
+						LOCTEXT("HeadTransformFmt",
+							"Head Pos: ({0}, {1}, {2}) cm  |  Rot: (P:{3}, Y:{4}, R:{5})"),
+						FText::AsNumber(FMath::RoundToInt(Pos.X)),
+						FText::AsNumber(FMath::RoundToInt(Pos.Y)),
+						FText::AsNumber(FMath::RoundToInt(Pos.Z)),
+						FText::AsNumber(FMath::RoundToInt(Rot.Pitch)),
+						FText::AsNumber(FMath::RoundToInt(Rot.Yaw)),
+						FText::AsNumber(FMath::RoundToInt(Rot.Roll))
+					);
+				})
+			]
+
+			// ── Row 3: Camera image ──
 			+ SVerticalBox::Slot()
 			.FillHeight(1.0f)
 			.Padding(4)
@@ -135,7 +239,7 @@ static TSharedRef<SDockTab> SpawnZEDPreviewTab(const FSpawnTabArgs& Args)
 			]
 		];
 
-	// Register a timer on the tab to update the brush when the texture changes
+	// Timer to update brush resource
 	Tab->RegisterActiveTimer(0.1f,
 		FWidgetActiveTimerDelegate::CreateLambda([UpdateBrush](double, float) -> EActiveTimerReturnType
 		{
@@ -158,13 +262,11 @@ static TSharedRef<SDockTab> SpawnZEDPreviewTab(const FSpawnTabArgs& Args)
 
 void FStereolabsZEDEditor::StartupModule()
 {
-	// Property editor customizations
 	FPropertyEditorModule& PropertyModule = FModuleManager::LoadModuleChecked<FPropertyEditorModule>("PropertyEditor");
 
 	PropertyModule.RegisterCustomClassLayout(AZEDInitializer::StaticClass()->GetFName(), FOnGetDetailCustomizationInstance::CreateStatic(&FZEDInitializerDetails::MakeInstance));
 	PropertyModule.RegisterCustomClassLayout(AZEDCamera::StaticClass()->GetFName(), FOnGetDetailCustomizationInstance::CreateStatic(&FZEDCameraDetails::MakeInstance));
 
-	// Register the ZED Preview tab
 	FGlobalTabmanager::Get()->RegisterNomadTabSpawner(
 		ZEDPreviewTabName,
 		FOnSpawnTab::CreateStatic(&SpawnZEDPreviewTab))

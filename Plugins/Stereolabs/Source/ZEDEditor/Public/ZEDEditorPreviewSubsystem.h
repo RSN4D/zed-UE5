@@ -6,6 +6,7 @@
 #include "Engine/Texture2D.h"
 #include "Containers/Ticker.h"
 #include "RHITypes.h"
+#include "Stereolabs/Public/Core/StereolabsBaseTypes.h"
 
 #include "ZEDEditorPreviewSubsystem.generated.h"
 
@@ -14,6 +15,8 @@ DECLARE_LOG_CATEGORY_EXTERN(LogZEDEditorPreview, Log, All);
 /**
  * Editor subsystem that opens the ZED camera and streams frames
  * into a UTexture2D for display in a Slate tab — no Play required.
+ * Loads parameters from the same INI files as BP_ZED_Initializer.
+ * Supports body tracking with head bounding box and transform overlays.
  */
 UCLASS()
 class ZEDEDITOR_API UZEDEditorPreviewSubsystem : public UEditorSubsystem
@@ -24,42 +27,82 @@ public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
 
-	/** Open the ZED camera and start grabbing frames. */
 	UFUNCTION(BlueprintCallable, Category = "ZED|Editor")
 	void StartPreview();
 
-	/** Stop grabbing and close the ZED camera. */
 	UFUNCTION(BlueprintCallable, Category = "ZED|Editor")
 	void StopPreview();
 
 	UFUNCTION(BlueprintPure, Category = "ZED|Editor")
 	bool IsPreviewActive() const { return bIsPreviewActive; }
 
-	/** The texture containing the latest camera frame. */
+	UFUNCTION(BlueprintCallable, Category = "ZED|Editor")
+	void EnableBodyTracking();
+
+	UFUNCTION(BlueprintCallable, Category = "ZED|Editor")
+	void DisableBodyTracking();
+
+	bool IsBodyTrackingActive() const { return bBodyTrackingActive; }
+
+	/** The texture containing the latest camera frame (with overlays). */
 	UPROPERTY()
 	TObjectPtr<UTexture2D> PreviewTexture;
 
+	// Body tracking UI state (public so Slate lambdas can access)
+	bool bBodyTrackingRequested = false;
+	bool bBodyTrackingActive = false;
+	bool bShowHeadBBox = true;
+	bool bShowHeadTransform = true;
+
+	FSlBodies LatestBodies;
+	FString BodyTrackingStatusText;
+
 private:
-	/** Called by the proxy when the camera finishes opening. */
 	UFUNCTION()
 	void OnCameraOpened();
 
-	/** Ticker callback — grabs a frame and pushes pixels to PreviewTexture. */
+	UFUNCTION()
+	void OnTrackingEnabled(bool bSuccess, ESlErrorCode ErrorCode, const FVector& Location, const FRotator& Rotation);
+
+	UFUNCTION()
+	void OnBodyTrackingEnabled(bool bSuccess, ESlErrorCode ErrorCode);
+
 	bool Tick(float DeltaTime);
 
 	void CreatePreviewTexture(int32 Width, int32 Height);
 	void DestroyPreviewTexture();
 
+	// Body retrieval and drawing
+	void RetrieveAndDrawBodies(uint8* PixelData, int32 Width, int32 Height);
+	void DrawHeadBBox2D(uint8* Pixels, int32 W, int32 H, const FSlBodyData& Body);
+	void DrawHeadBBox3D(uint8* Pixels, int32 W, int32 H, const FSlBodyData& Body);
+	void DrawHeadAxes(uint8* Pixels, int32 W, int32 H, const FSlBodyData& Body);
+	FVector2D ProjectToImage(const FVector& Point3D) const;
+	static void DrawLine(uint8* Pixels, int32 W, int32 H, FVector2D A, FVector2D B, FColor Color, int32 Thickness = 2);
+
 	bool bIsPreviewActive = false;
+	bool bTrackingEnabled = false;
 	FTSTicker::FDelegateHandle TickerHandle;
 	FDelegateHandle PIEBeginHandle;
 	FDelegateHandle PIEEndHandle;
 
-	/** sl_mat handle for CPU-side image retrieval. */
 	void* CpuImageMat = nullptr;
 
 	int32 FrameWidth = 0;
 	int32 FrameHeight = 0;
 
 	FUpdateTextureRegion2D TextureRegion;
+
+	// Parameters loaded from INI (same as BP_ZED_Initializer)
+	FSlInitParameters InitParams;
+	FSlPositionalTrackingParameters TrackingParams;
+	FSlRuntimeParameters RuntimeParams;
+	FSlBodyTrackingParameters BodyTrackingParams;
+	FSlBodyTrackingRuntimeParameters BodyTrackingRuntimeParams;
+
+	// Camera intrinsics for 3D->2D projection
+	float Fx = 0.f;
+	float Fy = 0.f;
+	float Cx = 0.f;
+	float Cy = 0.f;
 };
